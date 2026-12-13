@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1114">
+<meta name="description" content="免費 PDF 工具：合併、分割擷取、旋轉、刪除頁面，全部在瀏覽器本機處理，檔案不上傳。">
+<title>PDF 工具｜合併・分割・旋轉（不上傳）</title>
+<style>
+  :root{--bg:#1c1114;--panel:#2a1a1f;--panel2:#38232a;--ink:#f7ecec;--muted:#c9a9ad;
+    --red:#e5484d;--amber:#f5a524;--teal:#2dd4bf;--line:rgba(247,236,236,.14);
+    --safe-b:env(safe-area-inset-bottom,0px);}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    background:radial-gradient(110% 55% at 50% 0%,#4a2129 0%,var(--bg) 62%);color:var(--ink);
+    min-height:100dvh;padding:18px 14px calc(26px + var(--safe-b));}
+  .wrap{max-width:900px;margin:0 auto;}
+  header{text-align:center;margin:8px 0 14px;}
+  h1{font-size:clamp(27px,6.5vw,40px);margin:0 0 6px;}
+  h1 .red{color:var(--red);}
+  header p{margin:0;color:var(--muted);font-size:15px;line-height:1.6;}
+  .privacy{
+    background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.55);border-radius:16px;
+    padding:13px 16px;font-size:15px;line-height:1.65;text-align:center;margin-bottom:14px;}
+  .privacy b{color:var(--teal);}
+  #cdnError{display:none;background:rgba(245,165,36,.12);border:1px solid var(--amber);
+    border-radius:16px;padding:14px 16px;line-height:1.7;margin-bottom:14px;font-size:14.5px;}
+  #drop{
+    border:2.5px dashed rgba(247,236,236,.35);border-radius:22px;padding:34px 18px;text-align:center;
+    cursor:pointer;background:rgba(0,0,0,.18);transition:.15s;}
+  #drop.over{border-color:var(--red);background:rgba(229,72,77,.12);transform:scale(1.01);}
+  #drop .big{font-size:44px;line-height:1;}
+  #drop .t{font-size:19px;font-weight:900;margin:10px 0 4px;}
+  #drop .s{color:var(--muted);font-size:13.5px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:17px;margin-top:14px;}
+  .card h2{margin:0 0 4px;font-size:19px;}
+  .card .desc{color:var(--muted);font-size:13.5px;margin:0 0 12px;line-height:1.6;}
+  #fileList{display:flex;flex-direction:column;gap:9px;}
+  .file{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:14px;padding:11px 12px;}
+  .file .icon{font-size:24px;}
+  .file .meta{flex:1;min-width:0;}
+  .file .name{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .file .sub{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.5;}
+  .file .sub .err{color:#ffb3b5;font-weight:700;}
+  .file button{font:inherit;cursor:pointer;border:1px solid var(--line);background:rgba(0,0,0,.25);
+    color:var(--ink);border-radius:10px;min-width:42px;min-height:42px;font-size:16px;}
+  .file button:disabled{opacity:.3;cursor:not-allowed;}
+  .empty{color:var(--muted);text-align:center;padding:14px;font-size:14.5px;}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;}
+  .field{display:flex;flex-direction:column;gap:6px;flex:1 1 180px;}
+  .field label{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;}
+  .field select,.field input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel2);
+    border:1px solid var(--line);border-radius:12px;min-height:50px;padding:9px 12px;outline:none;width:100%;}
+  button.act{font:inherit;font-weight:900;font-size:16px;cursor:pointer;min-height:52px;padding:10px 22px;
+    border-radius:14px;border:0;background:var(--red);color:#fff;}
+  button.act.alt{background:var(--amber);color:#2a1a02;}
+  button.act:disabled{opacity:.38;cursor:not-allowed;}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media(max-width:680px){.tools{grid-template-columns:1fr;}}
+  #status{margin-top:14px;min-height:24px;font-size:14.5px;line-height:1.65;text-align:center;color:var(--muted);}
+  #status.ok{color:var(--teal);font-weight:700;}
+  #status.err{color:#ffb3b5;font-weight:700;}
+  .limits{color:var(--muted);font-size:13px;line-height:1.8;margin-top:14px;
+    background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:16px;padding:13px 16px;}
+  footer{color:var(--muted);font-size:12.5px;line-height:1.85;margin-top:20px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📄 <span class="red">PDF</span> 工具</h1>
+    <p>合併・分割擷取・旋轉・刪除頁面・查看資訊</p>
+  </header>
+
+  <div class="privacy">🔒 <b>檔案完全不上傳</b>：所有處理都在你的瀏覽器本機完成，
+    PDF 不會離開這台裝置，也沒有伺服器接收你的檔案。</div>
+  <div id="cdnError">⚠️ PDF 處理函式庫（pdf-lib）載入失敗，可能是網路或 CDN 被阻擋。
+    請檢查連線後重新整理頁面；在載入成功前，工具按鈕會停用。</div>
+
+  <div id="drop" role="button" tabindex="0" aria-label="選擇或拖放 PDF 檔案">
+    <div class="big">📥</div>
+    <div class="t">拖放 PDF 到這裡，或點一下選擇檔案</div>
+    <div class="s">可一次選多個 · 僅支援 .pdf · 檔案越大處理越久</div>
+  </div>
+  <input type="file" id="picker" accept="application/pdf,.pdf" multiple hidden>
+
+  <section class="card">
+    <h2>📂 檔案清單 <span id="fileCount" style="color:var(--muted);font-size:14px"></span></h2>
+    <p class="desc">合併時依此順序排列，可用 ↑ ↓ 調整。點檔案名稱可查看資訊。</p>
+    <div id="fileList"><p class="empty">尚未加入任何 PDF</p></div>
+    <div class="row" style="margin-top:14px">
+      <button class="act" id="mergeBtn" disabled>🔗 合併全部並下載</button>
+      <button class="act alt" id="clearBtn" disabled>清空清單</button>
+    </div>
+  </section>
+
+  <div class="tools">
+    <section class="card">
+      <h2>✂️ 分割 / 擷取頁面</h2>
+      <p class="desc">頁碼範圍如 <b>1-3,5,8-</b>（8- 表示第 8 頁到最後）。</p>
+      <div class="row">
+        <div class="field"><label for="splitFile">來源檔案</label><select id="splitFile"></select></div>
+        <div class="field"><label for="splitRange">要擷取的頁面</label>
+          <input id="splitRange" placeholder="例：1-3,5,8-" inputmode="numeric"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="act" id="splitBtn" disabled>擷取並下載</button></div>
+    </section>
+
+    <section class="card">
+      <h2>🔄 旋轉頁面</h2>
+      <p class="desc">範圍留空 = 全部頁面。角度為在原方向上再轉。</p>
+      <div class="row">
+        <div class="field"><label for="rotFile">來源檔案</label><select id="rotFile"></select></div>
+        <div class="field"><label for="rotRange">頁面範圍（可空）</label>
+          <input id="rotRange" placeholder="例：2,4-6" inputmode="numeric"></div>
+        <div class="field" style="flex:0 1 130px"><label for="rotAngle">角度</label>
+          <select id="rotAngle"><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="act" id="rotBtn" disabled>旋轉並下載</button></div>
+    </section>
+
+    <section class="card">
+      <h2>🗑️ 刪除頁面</h2>
+      <p class="desc">輸入要刪除的頁面，其餘頁面保留並下載為新 PDF。</p>
+      <div class="row">
+        <div class="field"><label for="delFile">來源檔案</label><select id="delFile"></select></div>
+        <div class="field"><label for="delRange">要刪除的頁面</label>
+          <input id="delRange" placeholder="例：2,5-7" inputmode="numeric"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="act" id="delBtn" disabled>刪除並下載</button></div>
+    </section>
+
+    <section class="card">
+      <h2>ℹ️ PDF 資訊</h2>
+      <p class="desc">選擇檔案查看頁數、大小與文件標題（若有）。</p>
+      <div class="row">
+        <div class="field"><label for="infoFile">檔案</label><select id="infoFile"></select></div>
+      </div>
+      <div id="infoBox" style="margin-top:12px;line-height:1.9;font-size:15px;color:var(--muted)">尚未加入檔案</div>
+    </section>
+  </div>
+
+  <p id="status" aria-live="polite"></p>
+
+  <div class="limits"><b>使用限制：</b>不支援加密／有密碼 PDF 的解鎖（會顯示友善錯誤）、不做 OCR 文字辨識、
+    不編輯 PDF 內文。超大檔案受裝置記憶體限制，手機建議處理 50 MB 以下檔案。下載的檔案請自行妥善保管。</div>
+
+  <footer>
+    本站為非營利、僅供教育與資訊參考的工具；所有 PDF 處理均在瀏覽器本機完成，檔案不上傳、不蒐集任何資料。<br>
+    處理結果請自行檢查正確性，本站不對檔案遺失或損壞負責。函式庫：pdf-lib（MIT）。
+  </footer>
+</div>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+"use strict";
+/* PDF 工具 — 全部在本機以 pdf-lib 處理，檔案不上傳。 */
+const $ = id => document.getElementById(id);
+const hasLib = typeof PDFLib !== "undefined" && !!PDFLib.PDFDocument;
+let files = [];   // {id,name,size,bytes,pageCount,title,error}
+let nextId = 1, busy = false;
+
+function formatBytes(n){
+  if (!isFinite(n) || n < 0) return "—";
+  if (n < 1024) return n + " B";
+  const units = ["KB","MB","GB"]; let v = n / 1024, i = 0;
+  while (v >= 1024 && i < units.length - 1){ v /= 1024; i++; }
+  return v.toFixed(v >= 100 ? 0 : 1) + " " + units[i];
+}
+/* 解析 "1-3,5,8-" -> [0,1,2,4,7,...]（0-based，去重排序）；錯誤回傳 {error} */
+function parseRanges(str, total){
+  const s = String(str || "").trim();
+  if (!s) return { error:"請輸入頁碼範圍，例如 1-3,5,8-" };
+  const out = new Set();
+  for (const part of s.split(/[,，]/)){
+    const p = part.trim(); if (!p) continue;
+    const m = p.match(/^(\d+)?\s*-\s*(\d+)?$/) || p.match(/^(\d+)$/);
+    if (!m) return { error:`看不懂「${p}」，請用 1-3,5,8- 這種格式` };
+    let a, b;
+    if (m.length === 2){ a = b = +m[1]; }
+    else { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : total; }
+    if (a < 1 || b < a) return { error:`範圍「${p}」不正確` };
+    if (a > total) return { error:`第 ${a} 頁不存在（共 ${total} 頁）` };
+    b = Math.min(b, total);
+    for (let i = a; i <= b; i++) out.add(i - 1);
+  }
+  if (!out.size) return { error:"沒有選到任何頁面" };
+  return { pages:[...out].sort((x,y) => x - y) };
+}
+function setStatus(msg, kind){
+  const el = $("status"); el.textContent = msg || "";
+  el.className = kind || "";
+}
+function friendlyError(e, name){
+  const m = String((e && e.message) || e || "");
+  if (/encrypt|password/i.test(m))
+    return `「${name}」是加密／有密碼的 PDF，本工具不支援解鎖，請先移除密碼再試。`;
+  if (/No PDF header|Invalid PDF|Failed to parse|Unexpected|trailer|xref/i.test(m))
+    return `「${name}」看起來不是有效的 PDF（可能已損壞或副檔名錯誤）。`;
+  return `處理「${name}」失敗：${m || "未知錯誤"}`;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const okFiles = () => files.filter(f => !f.error);
+
+async function addFiles(fileList){
+  if (!hasLib){ setStatus("PDF 函式庫尚未載入，無法處理檔案。", "err"); return; }
+  const incoming = [...fileList];
+  if (!incoming.length) return;
+  setStatus(`讀取 ${incoming.length} 個檔案中…`);
+  for (const file of incoming){
+    const entry = { id: nextId++, name: file.name, size: file.size,
+                    bytes: null, pageCount: 0, title: "", error: "" };
+    try{
+      if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf")
+        throw new Error("Invalid PDF: not a .pdf file");
+      entry.bytes = new Uint8Array(await file.arrayBuffer());
+      const doc = await PDFLib.PDFDocument.load(entry.bytes.slice());
+      entry.pageCount = doc.getPageCount();
+      entry.title = doc.getTitle() || "";
+    }catch(e){ entry.error = friendlyError(e, file.name); }
+    files.push(entry);
+  }
+  render();
+  const bad = files.filter(f => f.error).length;
+  setStatus(bad ? `已加入檔案，其中 ${bad} 個無法讀取（見清單說明）。`
+                : `已加入 ${incoming.length} 個 PDF，可以開始處理了。`, bad ? "err" : "ok");
+}
+
+function render(){
+  const list = $("fileList");
+  $("fileCount").textContent = files.length ? `（${files.length} 個）` : "";
+  list.innerHTML = files.length ? files.map((f, i) => `
+    <div class="file">
+      <span class="icon">${f.error ? "⚠️" : "📕"}</span>
+      <div class="meta">
+        <div class="name">${i+1}. ${esc(f.name)}</div>
+        <div class="sub">${f.error
+          ? `<span class="err">${esc(f.error)}</span>`
+          : `${f.pageCount} 頁 · ${formatBytes(f.size)}${f.title ? " · 標題：" + esc(f.title) : ""}`}</div>
+      </div>
+      <button data-act="up" data-id="${f.id}" ${i===0?"disabled":""} aria-label="上移">↑</button>
+      <button data-act="down" data-id="${f.id}" ${i===files.length-1?"disabled":""} aria-label="下移">↓</button>
+      <button data-act="remove" data-id="${f.id}" aria-label="移除">✕</button>
+    </div>`).join("")
+    : '<p class="empty">尚未加入任何 PDF</p>';
+
+  const opts = okFiles().map(f =>
+    `<option value="${f.id}">${esc(f.name)}（${f.pageCount} 頁）</option>`).join("");
+  for (const id of ["splitFile","rotFile","delFile","infoFile"]){
+    const prev = $(id).value;
+    $(id).innerHTML = opts || '<option value="">（尚無可用檔案）</option>';
+    if ([...$(id).options].some(o => o.value === prev)) $(id).value = prev;
+  }
+  const ready = hasLib && !busy && okFiles().length > 0;
+  $("mergeBtn").disabled = !ready;
+  $("clearBtn").disabled = busy || !files.length;
+  for (const id of ["splitBtn","rotBtn","delBtn"]) $(id).disabled = !ready;
+  renderInfo();
+}
+function renderInfo(){
+  const f = files.find(x => x.id === +$("infoFile").value);
+  $("infoBox").innerHTML = !f ? "尚未加入檔案"
+    : `檔名：<b style="color:var(--ink)">${esc(f.name)}</b><br>
+       頁數：<b style="color:var(--ink)">${f.pageCount} 頁</b><br>
+       大小：<b style="color:var(--ink)">${formatBytes(f.size)}</b><br>
+       文件標題：<b style="color:var(--ink)">${f.title ? esc(f.title) : "（無）"}</b>`;
+}
+$("infoFile").addEventListener("change", renderInfo);
+
+$("fileList").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if (!b || busy) return;
+  const i = files.findIndex(f => f.id === +b.dataset.id);
+  if (i < 0) return;
+  if (b.dataset.act === "remove") files.splice(i, 1);
+  else if (b.dataset.act === "up" && i > 0) [files[i-1], files[i]] = [files[i], files[i-1]];
+  else if (b.dataset.act === "down" && i < files.length - 1)
+    [files[i+1], files[i]] = [files[i], files[i+1]];
+  render();
+});
+$("clearBtn").addEventListener("click", () => { files = []; render(); setStatus("清單已清空。"); });
+
+const drop = $("drop"), picker = $("picker");
+drop.addEventListener("click", () => picker.click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") picker.click(); });
+picker.addEventListener("change", () => { addFiles(picker.files); picker.value = ""; });
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.add("over");
+}));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.classList.remove("over");
+}));
+drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+
+function download(bytes, filename){
+  const url = URL.createObjectURL(new Blob([bytes], { type:"application/pdf" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+  a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const baseName = name => name.replace(/\.pdf$/i, "");
+async function run(label, fn){
+  if (busy || !hasLib) return;
+  busy = true; render(); setStatus(label + "處理中…");
+  try{ const msg = await fn(); setStatus(msg, "ok"); }
+  catch(e){ setStatus(friendlyError(e, "檔案"), "err"); }
+  finally{ busy = false; render(); }
+}
+const byId = id => files.find(f => f.id === +$(id).value);
+const loadDoc = f => PDFLib.PDFDocument.load(f.bytes.slice());
+
+$("mergeBtn").addEventListener("click", () => run("合併", async () => {
+  const list = okFiles();
+  const out = await PDFLib.PDFDocument.create();
+  let pages = 0;
+  for (const f of list){
+    const src = await loadDoc(f);
+    const copied = await out.copyPages(src, src.getPageIndices());
+    copied.forEach(p => out.addPage(p)); pages += copied.length;
+  }
+  download(await out.save(), "merged.pdf");
+  return `✅ 已合併 ${list.length} 個檔案、共 ${pages} 頁，下載 merged.pdf`;
+}));
+$("splitBtn").addEventListener("click", () => run("擷取", async () => {
+  const f = byId("splitFile"); if (!f) throw new Error("請先加入 PDF");
+  const r = parseRanges($("splitRange").value, f.pageCount);
+  if (r.error){ setStatus(r.error, "err"); return r.error; }
+  const src = await loadDoc(f), out = await PDFLib.PDFDocument.create();
+  (await out.copyPages(src, r.pages)).forEach(p => out.addPage(p));
+  download(await out.save(), baseName(f.name) + "-pages.pdf");
+  return `✅ 已擷取 ${r.pages.length} 頁（第 ${r.pages.map(p=>p+1).join(", ")} 頁）並下載`;
+}));
+$("rotBtn").addEventListener("click", () => run("旋轉", async () => {
+  const f = byId("rotFile"); if (!f) throw new Error("請先加入 PDF");
+  const angle = +$("rotAngle").value;
+  const range = $("rotRange").value.trim();
+  const r = range ? parseRanges(range, f.pageCount)
+                  : { pages: Array.from({length:f.pageCount}, (_,i) => i) };
+  if (r.error){ setStatus(r.error, "err"); return r.error; }
+  const doc = await loadDoc(f);
+  for (const i of r.pages){
+    const page = doc.getPage(i);
+    page.setRotation(PDFLib.degrees((page.getRotation().angle + angle) % 360));
+  }
+  download(await doc.save(), baseName(f.name) + "-rotated.pdf");
+  return `✅ 已將 ${r.pages.length} 頁旋轉 ${angle}° 並下載`;
+}));
+$("delBtn").addEventListener("click", () => run("刪除頁面", async () => {
+  const f = byId("delFile"); if (!f) throw new Error("請先加入 PDF");
+  const r = parseRanges($("delRange").value, f.pageCount);
+  if (r.error){ setStatus(r.error, "err"); return r.error; }
+  const keep = Array.from({length:f.pageCount}, (_,i) => i)
+    .filter(i => !r.pages.includes(i));
+  if (!keep.length){ const m = "不能刪除全部頁面，至少要保留 1 頁。";
+    setStatus(m, "err"); return m; }
+  const src = await loadDoc(f), out = await PDFLib.PDFDocument.create();
+  (await out.copyPages(src, keep)).forEach(p => out.addPage(p));
+  download(await out.save(), baseName(f.name) + "-trimmed.pdf");
+  return `✅ 已刪除 ${r.pages.length} 頁，保留 ${keep.length} 頁並下載`;
+}));
+
+if (!hasLib){
+  $("cdnError").style.display = "block";
+  setStatus("PDF 函式庫載入失敗，請檢查網路後重新整理。", "err");
+}
+render();
+window.__app = { parseRanges, formatBytes, friendlyError,
+  state: () => ({ hasLib, files: files.length, ok: okFiles().length }) };
+</script>
+</body>
+</html>
