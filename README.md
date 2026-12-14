@@ -2,7 +2,7 @@
 
 免費 PDF 工具，全部在瀏覽器本機處理，**檔案不會上傳到任何伺服器**。
 
-**▶ 線上使用：https://kavalan-whisky.github.io/pdf-tools/**
+**▶ 線上使用：https://whiskyboss.github.io/pdf-tools/**
 
 ## 功能
 - **合併**多個 PDF（拖放/選檔、↑↓ 排序、移除）
